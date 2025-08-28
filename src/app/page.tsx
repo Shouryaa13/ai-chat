@@ -24,15 +24,10 @@ export default function Home() {
   const [persona, setPersona] = useState(PERSONAS[0].name);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Speech-to-input (Web Speech API)
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
-
-  // Persist chat + persona
+  // Persist
   useEffect(() => {
     const savedHistory = localStorage.getItem("chatHistory");
     if (savedHistory) setHistory(JSON.parse(savedHistory));
-
     const savedPersona = localStorage.getItem("persona");
     if (savedPersona) setPersona(savedPersona);
   }, []);
@@ -71,7 +66,7 @@ export default function Home() {
     }
   }, [persona]);
 
-  // Send message
+  // Actions
   const sendMessage = async () => {
     if (!input.trim()) return;
     const userMessage: Message = {
@@ -140,65 +135,6 @@ export default function Home() {
       }}
     />
   );
-
-  // Setup Web Speech API (TypeScript-friendly)
-  useEffect(() => {
-    const W = window as unknown as {
-      SpeechRecognition?: { new (): SpeechRecognition };
-      webkitSpeechRecognition?: { new (): SpeechRecognition };
-    };
-    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!Ctor) {
-      recognitionRef.current = null;
-      return;
-    }
-
-    const rec = new Ctor();
-    rec.lang = "en-IN"; // use "hi-IN" for Hindi
-    rec.continuous = true;
-    rec.interimResults = true;
-
-    rec.onresult = (e: SpeechRecognitionEvent) => {
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        interim += e.results[i][0].transcript;
-      }
-      setInput(interim.trim());
-    };
-    rec.onerror = () => {
-      try {
-        rec.stop();
-      } catch {}
-      setListening(false);
-    };
-    rec.onend = () => setListening(false);
-
-    recognitionRef.current = rec;
-  }, []);
-
-  // Toggle mic
-  const toggleMic = () => {
-    const rec = recognitionRef.current;
-    if (!rec) {
-      alert("Speech recognition not supported. Try Chrome/Edge and allow microphone.");
-      return;
-    }
-    if (listening) {
-      try {
-        rec.stop();
-      } catch {}
-      setListening(false);
-    } else {
-      setInput("");
-      try {
-        rec.start();
-        setListening(true);
-      } catch {
-        // Some engines throw if start called too fast—ignore.
-        setListening(true);
-      }
-    }
-  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#06070A] text-white">
@@ -400,41 +336,29 @@ export default function Home() {
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* input + SPEAK button */}
-                <div className="mt-3 flex items-stretch gap-2">
+                {/* input — speech removed */}
+                <div className="mt-3 flex rounded-xl ring-1 ring-white/15 bg-black/40 backdrop-blur-md">
+                  <input
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                    placeholder="Type your message…"
+                    className="flex-grow rounded-l-xl bg-transparent px-3 py-2 text-sm text-white placeholder-white/40 outline-none"
+                  />
                   <button
-                    onClick={toggleMic}
-                    className={`rounded-xl px-3 text-sm ring-1 ring-white/15 backdrop-blur-md ${
-                      listening ? "bg-red-500 text-white" : "bg-black/40 text-white"
-                    }`}
-                    title="Speak to dictate your message"
+                    onClick={sendMessage}
+                    className="group relative rounded-r-xl px-4 py-2 text-sm text-white"
+                    style={{
+                      background: `linear-gradient(135deg, ${accent.from}, ${accent.to})`,
+                      boxShadow: `0 8px 28px -10px ${accent.to}aa`,
+                    }}
                   >
-                    {listening ? "Stop" : "🎤 Speak"}
-                  </button>
-
-                  <div className="flex flex-1 rounded-xl ring-1 ring-white/15 bg-black/40 backdrop-blur-md">
-                    <input
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                      placeholder="Speak or type your message…"
-                      className="flex-grow rounded-l-xl bg-transparent px-3 py-2 text-sm text-white placeholder-white/40 outline-none"
+                    <span className="relative z-10">Send</span>
+                    <span
+                      className="absolute inset-0 -z-0 opacity-0 transition-opacity group-hover:opacity-20"
+                      style={{ background: `radial-gradient(120px 40px at 50% 50%, white 0%, transparent 60%)` }}
                     />
-                    <button
-                      onClick={sendMessage}
-                      className="group relative rounded-r-xl px-4 py-2 text-sm text-white"
-                      style={{
-                        background: `linear-gradient(135deg, ${accent.from}, ${accent.to})`,
-                        boxShadow: `0 8px 28px -10px ${accent.to}aa`,
-                      }}
-                    >
-                      <span className="relative z-10">Send</span>
-                      <span
-                        className="absolute inset-0 -z-0 opacity-0 transition-opacity group-hover:opacity-20"
-                        style={{ background: `radial-gradient(120px 40px at 50% 50%, white 0%, transparent 60%)` }}
-                      />
-                    </button>
-                  </div>
+                  </button>
                 </div>
               </div>
             </motion.section>
